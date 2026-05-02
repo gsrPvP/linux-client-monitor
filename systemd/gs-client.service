@@ -1,0 +1,11 @@
+[Unit]
+Description= User Monitor Service
+
+[Service]
+WorkingDirectory=/opt/user-monitor-agent
+ExecStart=/opt/user-monitor/venv/bin/python main.py
+Restart=Always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

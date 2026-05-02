@@ -1,0 +1,9 @@
+[Unit]
+Description= Cloud Backup on Shutdown
+
+[Service]
+Type=oneshot
+ExecStart= /usr/local/bin/cloud-rsync.sh
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GS Monitor</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #111;
+            color: #eee;
+        }
+
+        .card {
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px;
+            display: inline-block;
+            width: 250px;
+        }
+
+        .ok { background: #1e7e34; }
+        .warn { background: #ffc107; color: #000; }
+        .alert { background: #dc3545; }
+        .offline {background: #6c757d;}
+
+        h3 { margin: 0 0 10px 0; }
+
+		.modal {
+		    position: fixed;
+		    top: 10%;
+		    left: 50%;
+		    transform: translateX(-50%);
+		    background: #222;
+		    padding: 20px;
+		    border-radius: 10px;
+		    width: 600px;
+
+		    max-height: 70vh;
+		    overflow-y: auto;   
+
+		    z-index: 1000;
+		}
+        
+        .modal pre {
+            white-space: pre-wrap;
+            font-size: 12px;
+        }
+        
+        .modal button {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🖥️ OpsLite Monitor</h1>
+
+<div id="hosts"></div>
+
+<script>
+async function showLogs(host) {
+    closeModal(); // evita duplicação
+
+    const res = await fetch(`logs/${host}`);
+    const data = await res.json();
+
+    let content = "";
+
+    if (!data || Object.keys(data).length === 0) {
+        content = "Nenhum erro encontrado.";
+    } else {
+        for (let error in data) {
+            let e = data[error];
+
+            content += `${error}\n`;
+            content += `  Count: ${e.count}\n`;
+            content += `  Last seen: ${e.last_seen}\n\n`;
+        }
+    }
+
+    let modal = document.createElement("div");
+    modal.className = "modal";
+    modal.id = "modal";
+
+    modal.innerHTML = `
+        <h3>Logs - ${host}</h3>
+        <pre>${content}</pre>
+        <button onclick="closeModal()">Fechar</button>
+    `;
+
+    document.body.appendChild(modal);
+}
+function closeModal() {
+    let modal = document.getElementById("modal");
+    if (modal) modal.remove();
+}
+function resetLogs(host) {
+    if (!host || host === "") {
+        console.error("Erro: Nome do host não definido!");
+        return;
+    }
+
+    if (!confirm(`Deseja zerar os logs de ${host}?`)) return;
+
+    // Usando crases (backticks) para garantir a montagem correta da string
+    fetch(`clear_logs/${host}`, { 
+        method: 'POST'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Servidor respondeu com erro ' + response.status);
+        }
+        return response.json();
+    })
+    .then(data => {
+        alert('Logs limpos!');
+        location.reload();
+    })
+    .catch(err => {
+        console.error(err);
+        alert('Erro ao limpar logs. Verifique o console.');
+    });
+}
+async function loadData() {
+    const res = await fetch("hosts");
+    const data = await res.json();
+
+    let html = "";
+
+    for (let host in data) {
+    	let hostData = data[host] || {};
+        let d = hostData.data || {};
+        let monitor = d.monitor || {};
+        let logsys = d.logsys || {};
+        let critical = hostData.critical_errors || 0;
+
+        let status = "ok";
+        let now = Date.now() / 1000
+        let last = hostData.timestamp
+
+        if(now - last > 15){
+        	status = "offline";
+        }
+        else if (critical > 5) {
+            status = "alert";
+        }
+        else if(critical > 0){
+        	status = "warn"
+        } 
+        else if (monitor.ram > 80 || monitor.cpu > 80) {
+            status = "warn";
+        }
+        let backup = d.backup || {};
+        let last_backup = backup.timestamp || 0;
+        let backup_age = now - last_backup;
+        let backup_status = "unknown";
+		if(!backup.timestamp){
+			backup_status = "unknown";
+		} else if(backup_age > 3600){
+			backup_status = "warn";
+		}else {
+			backup_status = "ok";
+		}
+		if(backup.status === "error"){
+			backup_status = "alert"
+		}
+        
+
+        html += `
+            <div class="card ${status}">
+                <h3>${host}</h3>
+                <p>CPU: ${monitor.cpu || 0}%</p> <p>RAM: ${monitor.ram || 0}%</p>
+                <p>Erros críticos: ${critical}</p> <p>Total erros: ${hostData.total_errors || 0}</p>
+                <p>Backup: <b>${backup.status || "unknown"}</b></p>
+                <p>Ultimo backup: ${backup.timestamp ? new Date(backup.timestamp * 1000).toLocaleString() : "N/A"}</p>
+				<button onclick="showLogs('${host}')">Ver logs</button> <button onclick="resetLogs('${host}')" class="btn-clear">Limpar Log</button>
+           	</div>
+        `;
+    }
+
+    document.getElementById("hosts").innerHTML = html;
+}
+
+setInterval(loadData, 3000);
+loadData();
+</script>
+
+</body>
+</html>

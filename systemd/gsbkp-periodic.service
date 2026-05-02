@@ -1,0 +1,6 @@
+[Unit]
+Description=Cloud Home Backup service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cloud-rsync.sh periodic

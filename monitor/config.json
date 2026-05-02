@@ -1,0 +1,5 @@
+{
+    "server_url": "https://localhost/monitor/data",
+    "interval":5,
+    "enabled_modules":["monitor", "logsys" , "backup"]
+}

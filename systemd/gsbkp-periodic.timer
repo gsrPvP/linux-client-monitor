@@ -1,0 +1,10 @@
+[Unit]
+Description=Cloud Home Backup Timer
+
+[Timer]
+OnBootSec=7min
+OnUnitActiveSec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
